@@ -1,0 +1,4 @@
+requests
+pycryptodome
+paho-mqtt
+python-miio
