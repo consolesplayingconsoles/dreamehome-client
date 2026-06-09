@@ -5,3 +5,10 @@ __pycache__/
 *.env
 .env
 .idea
+
+# token / session caches -- never commit
+.session.json
+*.session.json
+*_session.json
+.session
+*.token
