@@ -13,3 +13,7 @@ __pycache__/
 .session
 *.token
 routes.json
+
+# APK reverse-engineering scratch (never commit)
+apk_work/
+*.apkm

@@ -1,0 +1,16 @@
+[session reused -- no password, no login attempt]
+resolving region for account via /dreame-auth/countryCode (GET)
+
+  ?account=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?userName=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?username=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?email=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?mobile=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?phone=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  ?loginName=<email>  HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+  (no param)   HTTP 200  ->  {"code": 0, "success": true, "data": "ES", "msg": "操作成功"}
+
+supported region list:
+  dreame-auth/regionList  HTTP 401  ->  {"error": "unauthorized", "error_description": "Full authentication is required to access this resource"}
+  dreame-auth/region/list  HTTP 401  ->  {"error": "unauthorized", "error_description": "Full authentication is required to access this resource"}
+  dreame-product/public/region/list  HTTP 404  ->  {"msg": "系统未知异常[HttpStatus]:404", "code": 10000, "data": "", "success": false, "message": ""}

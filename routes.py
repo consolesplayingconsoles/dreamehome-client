@@ -157,25 +157,36 @@ def _fetch_all_events(cloud, page_size=100):
     Do NOT stop on a short batch -- the server cap means every page is
     "short" compared to page_size=100.
     """
+    from datetime import datetime as _dt
     all_events = []
     cursor = 1          # Unix seconds; 1 avoids the protocol's falsy-zero fallback
     page = 0
     while True:
         page += 1
+        cursor_label = _dt.fromtimestamp(cursor).strftime("%Y-%m-%d") if cursor > 86400 else "epoch"
+        print("  -> GET page %d  time_start=%d (%s)" % (page, cursor, cursor_label))
         batch = cloud.get_device_event("4.1", limit=page_size, time_start=cursor)
         if not batch:
+            print("  -> empty response -- done.")
             break
+        # Show the date range of this batch for diagnosis
+        cts = [(ev.get("createTime") or 0) for ev in batch]
+        cts_s = [(c // 1000 if c > 1e10 else c) for c in cts]
+        oldest_s = min(cts_s) if cts_s else 0
+        newest_ct_s = max(cts_s) if cts_s else 0
+        oldest_label = _dt.fromtimestamp(oldest_s).strftime("%Y-%m-%d") if oldest_s else "?"
+        newest_label = _dt.fromtimestamp(newest_ct_s).strftime("%Y-%m-%d") if newest_ct_s else "?"
         all_events.extend(batch)
-        print("  page %d: %d events (running total %d)" % (page, len(batch), len(all_events)))
+        print("  page %d: %d events  createTime %s .. %s  (total %d)" % (
+            page, len(batch), oldest_label, newest_label, len(all_events)))
         # Advance cursor past the newest event in this batch.
         # NOTE: do NOT stop on a short batch — the server caps at ~34 regardless
         # of the requested limit.  Stop only when the response comes back empty
         # or the cursor stops advancing.
-        newest_ct = max((ev.get("createTime") or 0) for ev in batch)
-        newest_s  = newest_ct // 1000 if newest_ct > 1e10 else newest_ct
-        if not newest_s or newest_s <= cursor:
-            break   # no progress — genuinely done
-        cursor = newest_s + 1
+        if not newest_ct_s or newest_ct_s <= cursor:
+            print("  -> no cursor progress (newest=%d, cursor=%d) -- done." % (newest_ct_s, cursor))
+            break
+        cursor = newest_ct_s + 1
     return all_events
 
 
