@@ -1,0 +1,20 @@
+dreamehome
+==========
+
+This project talks to the DreameHome cloud to read state and cleaning-route
+history from a Dreame vacuum. The protocol (endpoint paths, auth scheme, the
+app's client secret, the device data model) was recovered by reverse-engineering
+the Dreame Home Android app -- the app is the source of truth.
+
+With thanks
+-----------
+The path was first lit by `bhuebschen/dreame-mower` (MIT), whose
+DreameMowerDreameHomeCloudProtocol mapped out the DreameHome cloud before we did.
+We learned a great deal from it. This project no longer ships any of its code --
+`dreamehome/protocol.py` is our own lean reimplementation of only the read-only
+pieces a vacuum client needs -- but the head start was real, and gladly credited.
+
+    https://github.com/bhuebschen/dreame-mower   (MIT)
+
+Also useful as reference along the way:
+    https://github.com/Tasshack/dreame-vacuum    (the Mi-cloud HA integration)

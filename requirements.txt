@@ -1,4 +1,4 @@
-requests
-pycryptodome
-paho-mqtt
-python-miio
+# Install the dreamehome package (editable) plus its declared dependencies.
+# Canonical dependency list lives in pyproject.toml.
+#   pip install -r requirements.txt
+-e .

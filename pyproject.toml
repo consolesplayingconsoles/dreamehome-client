@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dreamehome"
+version = "0.1.0"
+description = "Small, UI-agnostic client for the DreameHome cloud (Dreame vacuums; built for the L40 / dreame.vacuum.r2492j)."
+readme = "README.md"
+requires-python = ">=3.7"
+license = { text = "MIT" }
+# Zero third-party dependencies -- pure stdlib (urllib), so it embeds anywhere.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+dreame-routes = "dreamehome.commands:routes_main"
+dreame-probe = "dreamehome.commands:probe_main"
+
+[tool.setuptools.packages.find]
+include = ["dreamehome*"]
+
+[tool.setuptools.package-data]
+"dreamehome.vendor" = ["LICENSE.dreame-mower", "README.md"]

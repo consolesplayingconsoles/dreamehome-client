@@ -1,65 +1,89 @@
-# dreamehome-client
+# dreamehome
 
-A working Python path to read a **Dreamehome-cloud-locked Dreame vacuum** — the
-case where the robot lives only in the Dreame Home app (not Mi Home), exposes no
-local miio token, and is too new for the existing Home Assistant integration.
+A small, UI-agnostic Python client for the **DreameHome cloud** — for Dreame
+vacuums that live only in the Dreame Home app (not Mi Home), expose no local
+miio token, and are too new for the existing Home Assistant integration.
 
-Proven against a **Dreame L40** (`dreame.vacuum.r2492j`): login succeeds and the
-device lists. Read-only — this never sends commands to the robot.
+Proven against a **Dreame L40** (`dreame.vacuum.r2492j`): logs in, lists the
+device, reads live state, and pulls full cleaning-route history. **Read-only —
+it never sends commands to the robot.**
 
 ## Why this exists
 
-Getting data off a modern Dreame vacuum is harder than it should be:
-
 | Path | Result for the L40 |
 |------|--------------------|
-| `Tasshack/dreame-vacuum` (HA), *with map* | **Mi cloud only** — logs into `account.xiaomi.com`. The L40 isn't in Mi Home. |
-| `Tasshack/dreame-vacuum`, *without map* | Needs a 32-char **local token** — Dreamehome disables the local API. |
-| Add to Mi Home | One app at a time; re-pairing wipes the Dreamehome map. And `r2492` is newer than the integration's `~r2355` model ceiling anyway. |
-| **Dreamehome cloud** | ✅ Works. `eu.iot.dreame.tech`, account login, no token. |
+| `Tasshack/dreame-vacuum` (HA), *with map* | **Mi cloud only** (`account.xiaomi.com`). The L40 isn't in Mi Home. |
+| `Tasshack/dreame-vacuum`, *without map* | Needs a 32-char **local token** — DreameHome disables the local API. |
+| Add to Mi Home | One app at a time; re-pairing wipes the DreameHome map, and `r2492` > the integration's `~r2355` ceiling. |
+| **DreameHome cloud** | ✅ Works — account login, no token. |
 
-So the only viable route is the **Dreamehome cloud API**. Its auth + device
-protocol is implemented (cleanly, MIT) in
-[`bhuebschen/dreame-mower`](https://github.com/bhuebschen/dreame-mower)'s
-`DreameMowerDreameHomeCloudProtocol` — which we vendor (`vendor/`) and drive here.
+The protocol is implemented natively in `dreamehome/protocol.py`, recovered by
+reverse-engineering the Dreame Home Android app. The trail was first blazed by
+[`bhuebschen/dreame-mower`](https://github.com/bhuebschen/dreame-mower) (MIT) —
+we no longer ship its code, but we owe it the head start (see `NOTICE`).
 
-## Setup
+## Install
 
 ```sh
 python3 -m venv .venv
-./.venv/bin/pip install -r requirements.txt
+./.venv/bin/pip install -e .          # or: pip install -r requirements.txt
 ```
 
-## Run
+## Auth (no session file)
+
+Credentials live in the environment (or the password manager in the Pluto UI) —
+**nothing is written to disk.** The lockout-safe path is refresh-token reuse:
 
 ```sh
-./.venv/bin/python smoke_login.py          # prompts for creds (hidden password)
-./.venv/bin/python smoke_login.py --show    # visible password
+# 1) mint a refresh token once (rate-limited password path)
+export DREAME_REGION=us DREAME_USER=you@example.com DREAME_PASS=...
+dreame-probe                          # prints an `export DREAME_SECONDARY_KEY=...` line
+
+# 2) thereafter, reuse it — free refresh grant, no password attempt
+export DREAME_REGION=us DREAME_SECONDARY_KEY=<token>
 ```
 
-Enter your Dreame Home account email + password, region `eu`. On success it
-prints your device list with token/key fields masked. **Credentials are typed
-interactively and never stored — never commit credentials.**
+## Use
+
+As a library:
+
+```python
+import dreamehome
+
+client = dreamehome.login()                 # EnvAuth by default
+print(client.live_state())                  # activity / battery / online
+sessions = client.cleaning_sessions(limit=5) # recent cleans + decoded routes
+```
+
+CLI (installed console scripts, or `python routes.py` / `python probe.py`):
+
+```sh
+dreame-probe                 # human-readable live state   (READ-ONLY)
+dreame-probe --json          # one JSON object (for Pluto)
+dreame-routes                # export all cleaning routes -> routes.json
+dreame-routes --limit 10     # most recent N
+dreame-routes --no-download  # metadata only, skip the map .bin downloads
+```
 
 ## Layout
 
 ```
-smoke_login.py     the test (ours): login + list devices, read-only, output masked
-requirements.txt   deps: requests, pycryptodome, paho-mqtt, python-miio
-vendor/dreame/     dreame-mower protocol (MIT) — see vendor/README.md
-NOTES.md           research trail: endpoints, auth, why DreameHome, next steps
+dreamehome/            the library
+  client.py            Client: login(), devices, live_state, events, cleaning_sessions
+  auth.py              EnvAuth / StaticAuth / CallbackAuth (pluggable credentials)
+  session.py           in-memory session + keep-alive (no disk)
+  cleaning.py          event pagination + .bin download/decode -> session dicts
+  decode.py            decode_bin + parse_track (route geometry)
+  state.py             latestStatus -> activity/label
+  commands.py          dreame-routes / dreame-probe entry points
+  protocol.py          native DreameHome cloud protocol (login + REST reads)
+routes.py, probe.py    thin launchers over dreamehome.commands
+tests/                 pure unit tests (auth, decode) -- no network
+re/                    archived forensic scripts from the cloud RE (see re/README.md)
+NOTES.md               research trail
 ```
-
-## Status & next steps
-
-- [x] DreameHome cloud login (account creds, region `eu`)
-- [x] Device list
-- [ ] Live properties (activity / battery) via `get_properties`
-- [ ] Decode the map for pose / position (the hard, still-open piece)
-- [ ] Wire into the CPC bridge `CloudSource` (vacuum motion → chat events)
 
 ## Credits
 
-- [`bhuebschen/dreame-mower`](https://github.com/bhuebschen/dreame-mower) — the DreameHome cloud protocol (MIT). Vendored under `vendor/`.
-- [`sandraschi/dreame-mcp`](https://github.com/sandraschi/dreame-mcp) — reference for driving the cloud protocol.
+- [`bhuebschen/dreame-mower`](https://github.com/bhuebschen/dreame-mower) — the reference that first mapped the DreameHome cloud (MIT). We reimplemented our own lean read-only protocol, but the head start was real and gladly credited — see `NOTICE`.
 - [`Tasshack/dreame-vacuum`](https://github.com/Tasshack/dreame-vacuum) — the Mi-cloud HA integration (what doesn't work here, and why).

@@ -17,3 +17,9 @@ routes.json
 # APK reverse-engineering scratch (never commit)
 apk_work/
 *.apkm
+
+# Python packaging / tooling artifacts
+*.egg-info/
+build/
+dist/
+.pytest_cache/
