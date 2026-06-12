@@ -26,9 +26,34 @@ CLEAN_LOG_EVENT = "4.1"
 # piids inside an event's `history` blob
 _PIID_CLEANING_MIN = 2
 _PIID_AREA = 3
+_PIID_PASS = 6        # 0 = sweep pass (first, drifts/shears), 1 = mop pass (clean)
 _PIID_START_TS = 8
 _PIID_FILE_NAME = 9
+_PIID_DETAIL = 10     # JSON: {cleaningTime, mooClean(1=mop/2=sweep), pet, ...}
 _PIID_COMPLETED = 13
+
+
+def _clean_kind(piids):
+    """'mop' (the clean, well-localized pass) or 'sweep' (first pass, often
+    sheared), or None. Robots run both daily; mooClean==1 / piid6==1 = the mop
+    pass. See the data quirk note in the project memory."""
+    detail = piids.get(_PIID_DETAIL)
+    if isinstance(detail, str):
+        try:
+            detail = json.loads(detail)
+        except Exception:
+            detail = {}
+    moo = detail.get("mooClean") if isinstance(detail, dict) else None
+    if moo == 1:
+        return "mop", detail
+    if moo == 2:
+        return "sweep", detail
+    p6 = piids.get(_PIID_PASS)
+    if p6 == 1:
+        return "mop", detail if isinstance(detail, dict) else {}
+    if p6 == 0:
+        return "sweep", detail if isinstance(detail, dict) else {}
+    return None, detail if isinstance(detail, dict) else {}
 
 
 def _secs(ts):
@@ -69,6 +94,7 @@ def event_to_session(client, ev, download=True):
     piids = {item["piid"]: item["value"] for item in history_data if isinstance(item, dict) and "piid" in item}
 
     file_name = piids.get(_PIID_FILE_NAME, "")
+    kind, detail = _clean_kind(piids)
     session = {
         "session_id": ev.get("id"),
         "date": datetime.fromtimestamp(ts_s).strftime("%Y-%m-%d %H:%M") if ts_s else "",
@@ -76,6 +102,8 @@ def event_to_session(client, ev, download=True):
         "cleaning_min": piids.get(_PIID_CLEANING_MIN),
         "area_m2": piids.get(_PIID_AREA),
         "completed": bool(piids.get(_PIID_COMPLETED)),
+        "kind": kind,                          # 'mop' (clean) | 'sweep' (sheared) | None
+        "pet": bool(detail.get("pet")),
         "file_name": file_name,
         "route": [],
         "origin_mm": None,
@@ -141,3 +169,49 @@ def fetch_sessions(client, limit=0, known_ids=None, download=True, log=None, thr
         if download and throttle:
             time.sleep(throttle)
     return out
+
+
+# event-derived fields that are safe to refresh on already-cached sessions
+# (everything NOT decoded from the .bin route file)
+_EVENT_FIELDS = ("date", "start_ts", "cleaning_min", "area_m2",
+                 "completed", "kind", "pet", "file_name")
+
+
+def sync_sessions(client, existing=None, limit=0, download=True, log=None, throttle=0.15):
+    """Merge the cloud's cleaning history into `existing` and return
+    ({session_id: session}, new_count).
+
+    Self-healing: NEW sessions are fetched (with their .bin route when
+    `download`); ALREADY-CACHED sessions keep their decoded route but get their
+    event-derived metadata refreshed (kind, pet, area, ...) -- so fields added
+    to the model later backfill themselves on the next run, no .bin re-download.
+    """
+    existing = {str(k): v for k, v in (existing or {}).items()}
+    events = fetch_all_events(client, log=log)
+    if limit > 0:
+        events = sorted(events, key=lambda e: _secs(e.get("createTime")), reverse=True)[:limit]
+
+    merged = dict(existing)
+    new_count = refreshed = 0
+    for ev in events:
+        sid = str(ev.get("id", ""))
+        if sid in existing:
+            meta = event_to_session(client, ev, download=False)   # parse only, no network
+            s = dict(existing[sid])
+            for k in _EVENT_FIELDS:
+                if meta.get(k) is not None:
+                    s[k] = meta[k]
+            merged[sid] = s
+            refreshed += 1
+        else:
+            s = event_to_session(client, ev, download=download)
+            merged[sid] = s
+            new_count += 1
+            if log:
+                log("[new] %s -- %s, %d pts  area=%s" % (
+                    s["date"], s.get("kind"), len(s["route"]), s.get("area_m2")))
+            if download and throttle:
+                time.sleep(throttle)
+    if log:
+        log("%d events: %d new, %d refreshed" % (len(events), new_count, refreshed))
+    return merged, new_count

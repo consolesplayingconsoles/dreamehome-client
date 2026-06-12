@@ -46,13 +46,10 @@ def routes_main(argv=None):
         print("loaded %d existing sessions from %s" % (len(existing), out))
 
     print("fetching cleaning history...")
-    new_sessions = client.cleaning_sessions(
-        limit=limit, known_ids=set(existing), download=download,
+    merged, new_count = client.sync_cleaning(
+        existing=existing, limit=limit, download=download,
         log=lambda m: print("  " + m))
 
-    merged = dict(existing)
-    for s in new_sessions:
-        merged[str(s["session_id"])] = s
     all_sessions = sorted(
         merged.values(),
         key=lambda s: s.get("start_ts") or s.get("date") or "", reverse=True)
@@ -68,7 +65,7 @@ def routes_main(argv=None):
 
     pts = sum(len(s.get("route") or []) for s in all_sessions)
     print("\n%d sessions total (%d new), %d route points -> %s" % (
-        len(all_sessions), len(new_sessions), pts, out))
+        len(all_sessions), new_count, pts, out))
     return 0
 
 

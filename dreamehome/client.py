@@ -88,9 +88,34 @@ class Client(object):
 
     def live_state(self):
         """Normalized state dict (activity/label/battery/online) -- pure
-        interpretation of device_info(), never commands the robot."""
+        interpretation of cloud data, never commands the robot.
+
+        device_info()'s `battery` is null while docked/charge-complete, so when
+        it's missing we fall back to the canonical battery property (3.1)."""
         from .state import parse_state
-        return parse_state(self.device_info())
+        st = parse_state(self.device_info())
+        if st.get("battery") is None:
+            bat = self._battery_from_props()
+            if bat is not None:
+                st["battery"] = bat
+        return st
+
+    def _battery_from_props(self):
+        """Battery level from the cloud-cached property 3.1 (siid 3 / piid 1),
+        or None. Used when device_info reports a null battery."""
+        try:
+            rows = self.properties("3.1")
+        except Exception:
+            return None
+        if not isinstance(rows, list):
+            return None
+        for r in rows:
+            if r.get("key") == "3.1":
+                try:
+                    return int(r.get("value"))
+                except (TypeError, ValueError):
+                    return None
+        return None
 
     def events(self, key, limit=50, time_start=1):
         """Event history for `key` ('siid.eiid', e.g. '4.1' clean logs)."""
@@ -131,6 +156,17 @@ class Client(object):
         from .cleaning import fetch_sessions
         return fetch_sessions(self, limit=limit, known_ids=known_ids,
                               download=download, log=log)
+
+    def sync_cleaning(self, existing=None, limit=0, download=True, log=None):
+        """Self-healing merge -> ({session_id: session}, new_count).
+
+        New sessions download their route; cached ones keep theirs but refresh
+        event metadata (kind, pet, ...) so model additions backfill on next run.
+        `existing` is a {session_id: session} dict (e.g. from a prior routes.json)."""
+        self._ensure()
+        from .cleaning import sync_sessions
+        return sync_sessions(self, existing=existing, limit=limit,
+                             download=download, log=log)
 
 
 def login(auth=None, on_token=None):
