@@ -29,10 +29,10 @@ python3 -m venv .venv
 ./.venv/bin/pip install -e .          # or: pip install -r requirements.txt
 ```
 
-## Auth (no session file)
+## Auth
 
-Credentials live in the environment (or the password manager in the Pluto UI) —
-**nothing is written to disk.** The lockout-safe path is refresh-token reuse:
+Credentials live in the environment, **never written to disk.** The lockout-safe
+path is refresh-token reuse:
 
 ```sh
 # 1) mint a refresh token once (rate-limited password path)
@@ -59,7 +59,7 @@ CLI (installed console scripts, or `python routes.py` / `python probe.py`):
 
 ```sh
 dreame-probe                 # human-readable live state   (READ-ONLY)
-dreame-probe --json          # one JSON object (for Pluto)
+dreame-probe --json          # one JSON object
 dreame-routes                # export all cleaning routes -> routes.json
 dreame-routes --limit 10     # most recent N
 dreame-routes --no-download  # metadata only, skip the map .bin downloads
@@ -87,3 +87,11 @@ NOTES.md               research trail
 
 - [`bhuebschen/dreame-mower`](https://github.com/bhuebschen/dreame-mower) — the reference that first mapped the DreameHome cloud (MIT). We reimplemented our own lean read-only protocol, but the head start was real and gladly credited — see `NOTICE`.
 - [`Tasshack/dreame-vacuum`](https://github.com/Tasshack/dreame-vacuum) — the Mi-cloud HA integration (what doesn't work here, and why).
+
+## Disclaimer
+
+This is an independent, unofficial project. It is not affiliated with, authorized by, endorsed by, or officially connected to Dreame Technology or any of its subsidiaries. "Dreame" and related names and marks belong to their respective owners, used here only to describe what this client talks to.
+
+The client implements the DreameHome cloud protocol recovered by reverse-engineering the Android app, for interoperability and personal use with a device you own. It talks to an undocumented API that can change or stop working at any time, and using it may be contrary to the service's terms. Use it at your own risk.
+
+Provided "as is", without warranty of any kind. The authors accept no liability for any loss, damage, account lockout, data loss, or other consequence arising from its use. You are responsible for complying with the applicable terms of service and the laws in your jurisdiction.

@@ -31,16 +31,3 @@ How we got to a working DreameHome cloud read, for future reference.
 - All implemented in `bhuebschen/dreame-mower`'s `DreameMowerDreameHomeCloudProtocol`.
   Its endpoint/field names are an obfuscated zlib+base64 table (`DREAME_STRINGS`
   in `const.py`) decoded at login.
-
-## Importing the vendored protocol
-
-`protocol.py` needs only `.exceptions` and `.const` from its package, but the
-upstream `__init__.py` imports heavy `device`/`map` modules (numpy, pillow, ...).
-We vendor an **empty** `__init__.py` so `from dreame.protocol import ...` stays
-light. Runtime deps: `requests`, `pycryptodome`, `paho-mqtt`, `python-miio`.
-
-## Next
-
-- `get_properties` for live status (activity, battery, fan, error).
-- Map decode for pose (x, y, angle) — the harder, still-open piece.
-- Feed the bridge's `CloudSource` in the CPC project (vacuum motion → chat events).
